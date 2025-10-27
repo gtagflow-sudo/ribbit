@@ -1,47 +1,40 @@
-const express = require('express');
-const bodyParser = require('body-parser');
-const cors = require('cors');
+import express from "express";
+import bodyParser from "body-parser";
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
-// Enable CORS so clients can reach this from anywhere
-app.use(cors());
 app.use(bodyParser.json());
 
-// In-memory host list (IP + port)
-let hosts = [];
+// Stores registered servers
+let servers = [];
 
-// GET /gethosts -> return list of available hosts
-app.get('/gethosts', (req, res) => {
-    res.json(hosts);
+// Root route for testing in browser
+app.get("/", (req, res) => {
+  res.send("✅ Matchmaking server is running!");
 });
 
-// POST /register -> add yourself as a host
-app.post('/register', (req, res) => {
-    const host = req.body; // { ip: "x.x.x.x", port: 7777 }
-    const exists = hosts.find(h => h.ip === host.ip && h.port === host.port);
+// Host registers itself
+app.post("/register", (req, res) => {
+  const { ip, port } = req.body;
+  if (!ip || !port) return res.status(400).send("Missing IP or port");
 
-    if (!exists)
-        hosts.push(host);
+  // Remove old entry if already exists
+  servers = servers.filter(s => s.ip !== ip || s.port !== port);
 
-    console.log("Registered host:", host);
-    res.json({ status: "ok" });
+  servers.push({ ip, port, time: Date.now() });
+  res.send("Server registered");
+  console.log(`✅ Server registered: ${ip}:${port}`);
 });
 
-// POST /unregister -> remove yourself
-app.post('/unregister', (req, res) => {
-    const host = req.body;
-    hosts = hosts.filter(h => !(h.ip === host.ip && h.port === host.port));
-    console.log("Unregistered host:", host);
-    res.json({ status: "ok" });
+// Clients request list of servers
+app.get("/list", (req, res) => {
+  // Remove servers older than 60 seconds
+  servers = servers.filter(s => Date.now() - s.time < 60000);
+  res.json(servers);
 });
 
-// Auto-remove inactive hosts every 60 seconds (optional)
-setInterval(() => {
-    // For now, we keep it simple; could add timestamps for cleanup
-}, 60000);
-
+// Start server
 app.listen(PORT, () => {
-    console.log(`Matchmaking server running on port ${PORT}`);
+  console.log(`🚀 Matchmaking server running on port ${PORT}`);
 });
